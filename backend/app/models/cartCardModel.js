@@ -5,6 +5,8 @@ const User = require('./userModel');
 const { v4: uuidv4 } = require('uuid');
 const crypto = require('crypto');
 
+const dayType = sequelize.getDialect() === 'postgres' ? DataTypes.SMALLINT : DataTypes.TINYINT.UNSIGNED;
+
 class CartCard extends Model {}
 
 CartCard.init({
@@ -21,8 +23,8 @@ CartCard.init({
             len: [2, 255]
         }
     },
-    closingDay: DataTypes.TINYINT.UNSIGNED,
-    dueDay: DataTypes.TINYINT.UNSIGNED,
+    closingDay: dayType,
+    dueDay: dayType,
     userId: {
         type: DataTypes.STRING,
         allowNull: false,

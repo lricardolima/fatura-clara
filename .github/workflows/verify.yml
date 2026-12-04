@@ -53,3 +53,43 @@ jobs:
       - run: npm ci --prefix frontend
       - run: npm --prefix backend run db:init
       - run: npm run verify
+
+  verify-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      FATURA_TEST_DATABASE: '1'
+      DB_DIALECT: postgres
+      DB_HOST: 127.0.0.1
+      DB_NAME: cardplan_test
+      DB_USER: cardplan_test
+      DB_PASSWORD: cardplan_ci_local
+      JWT_SECRET: cardplan_ci_test_only
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: cardplan_test
+          POSTGRES_USER: cardplan_test
+          POSTGRES_PASSWORD: cardplan_ci_local
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U cardplan_test -d cardplan_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci --prefix backend
+      - run: npm --prefix backend run db:init
+      - run: npm --prefix backend run db:migrate
+      - run: npm --prefix backend test

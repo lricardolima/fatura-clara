@@ -1,6 +1,8 @@
 # Fatura Clara
 
-O Fatura Clara organiza compras de cartão e associa cada lançamento à pessoa responsável pelo pagamento. O frontend usa React com Vite. O backend usa Express, Sequelize e MySQL.
+O Fatura Clara organiza compras de cartão e associa cada lançamento à pessoa responsável pelo pagamento. O frontend usa React com Vite. O backend usa Express e Sequelize com MySQL ou PostgreSQL.
+
+Para publicar com Cloudflare, Render, Neon e Brevo, siga o [guia de publicação](PUBLICACAO.md).
 
 ## Fluxo principal
 
@@ -14,10 +16,10 @@ Ao preencher valores em **Faturas**, digite os centavos e deixe o campo aplicar 
 
 ## Rodar localmente
 
-Use o Node.js 24 LTS e um servidor MySQL. Crie um banco vazio e configure um usuário com acesso a esse banco. No Windows, os comandos abaixo podem ser executados no PowerShell, a partir da pasta do projeto.
+Use o Node.js 24 LTS e um servidor MySQL ou PostgreSQL. Crie um banco vazio e configure um usuário com acesso a esse banco. No Windows, os comandos abaixo podem ser executados no PowerShell, a partir da pasta do projeto.
 
-1. Entre em `backend`, rode `npm ci` e copie `.env.example` para `.env` se você ainda não tiver um arquivo de configuração. Preencha as configurações do MySQL e use uma chave forte em `JWT_SECRET`. As variáveis de e-mail são necessárias para a recuperação de senha.
-2. Para um banco novo, rode `npm run db:init` no backend. Para um banco existente, rode `npm run db:migrate` antes de iniciar esta versão. Use `npm start` para iniciar a API. O processo verifica a conexão com o MySQL antes de abrir a porta.
+1. Entre em `backend`, rode `npm ci` e copie `.env.example` para `.env` se você ainda não tiver um arquivo de configuração. Preencha os dados de conexão e use uma chave forte em `JWT_SECRET`. Para PostgreSQL, configure `DATABASE_URL` (TLS verificado por padrão) ou use `DB_DIALECT=postgres` e as variáveis individuais de conexão. As variáveis de e-mail são necessárias para a recuperação de senha.
+2. Para um banco novo, rode `npm run db:init` no backend. Para um banco existente, rode `npm run db:migrate` antes de iniciar esta versão. Use `npm start` para iniciar a API. O processo verifica a conexão com o banco antes de abrir a porta.
 3. Em outro terminal, entre em `frontend`, rode `npm ci` e depois `npm run dev`. Abra `http://localhost:5173` e cadastre uma conta pela interface.
 
 Por padrão, o frontend chama `/api` no mesmo endereço. No desenvolvimento, o proxy do Vite envia as chamadas a `http://127.0.0.1:8080`. Se a API usar outra porta, defina `FATURA_API_PROXY` no terminal do frontend ou em `frontend/.env.local`. Em produção, encaminhe `/api` ao backend ou compile com uma URL específica em `VITE_API_BASE_URL`. Configure `DB_PORT` se o MySQL usar uma porta diferente de 3306.
@@ -44,7 +46,7 @@ Da raiz do projeto no PowerShell, execute `npm.cmd --prefix backend run mail:che
 ## Onde procurar no código
 
 - `backend/app.js` configura a aplicação HTTP e conecta os grupos de rotas.
-- `backend/server.js` inicia o servidor depois de verificar a conexão com o MySQL.
+- `backend/server.js` inicia o servidor depois de verificar a conexão com o banco.
 - `backend/scripts/init-db.js` prepara um banco vazio. `backend/scripts/migrate-db.js` aplica e registra as alterações versionadas em `backend/migrations`.
 - `backend/app/routes`, `controllers` e `models` concentram, respectivamente, os caminhos da API, o processamento das requisições e o acesso aos dados.
 - `frontend/src/pages` reúne as telas. Os arquivos em `frontend/src/services` contêm os hooks e as chamadas HTTP usados por elas.

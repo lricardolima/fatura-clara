@@ -1,3 +1,4 @@
+const { matchingText } = require('../services/databaseText');
 const { ForeignKeyConstraintError } = require('sequelize');
 const CartClient = require('../models/cartClientModel');
 const crypto = require('crypto');
@@ -92,7 +93,7 @@ const updateCartClientById = async (req, res) => {
         const { name } = req.body;
 
         // Verifique se já existe um cliente com o mesmo nome
-        const existingClient = await CartClient.findOne({ where: { name, userId } });
+        const existingClient = await CartClient.findOne({ where: matchingText('name', name, { userId }) });
         if (existingClient && existingClient.id !== clientId) {
             return res.status(400).json({ message: 'Já existe um cliente com esse nome' });
         }

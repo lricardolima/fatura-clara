@@ -1,13 +1,14 @@
 const { createHash } = require('node:crypto');
+const { QueryTypes } = require('sequelize');
 const sequelize = require('../app/config/db.config');
-const migrations = [
+const mysqlMigrations = [
     require('../migrations/001-card-invoices'),
     require('../migrations/002-card-billing-cycles'),
     require('../migrations/003-invoice-receipts'),
     require('../migrations/004-pdf-settings')
 ];
 
-async function migrateDatabase(initialize) {
+async function migrateMySql(initialize) {
     const client = await sequelize.connectionManager.getConnection({ type: 'WRITE' });
     const connection = client.promise();
     const lockName = createHash('sha256').update(`cardplan-migrations:${sequelize.config.database}`).digest('hex');
@@ -27,7 +28,7 @@ async function migrateDatabase(initialize) {
             ) ENGINE=InnoDB
         `);
 
-        for (const migration of migrations) {
+        for (const migration of mysqlMigrations) {
             const [applied] = await connection.execute(
                 'SELECT version FROM cardplan_migrations WHERE version = ?', [migration.version]
             );
@@ -46,6 +47,37 @@ async function migrateDatabase(initialize) {
     }
 }
 
+async function migratePostgres(initialize) {
+    const migrations = require('../migrations/postgres');
+    await sequelize.transaction(async transaction => {
+        await sequelize.query("SET LOCAL lock_timeout = '10s'", { transaction });
+        await sequelize.query("SELECT pg_advisory_xact_lock(hashtext('fatura-clara-migrations'))", { transaction });
+        if (initialize) await initialize(transaction);
+
+        await sequelize.query(`
+            CREATE TABLE IF NOT EXISTS cardplan_migrations (
+                version VARCHAR(100) PRIMARY KEY,
+                "appliedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        `, { transaction });
+
+        const rows = await sequelize.query('SELECT version FROM cardplan_migrations', { transaction, type: QueryTypes.SELECT });
+        const applied = new Set(rows.map(row => row.version));
+        for (const migration of migrations) {
+            if (applied.has(migration.version)) continue;
+            await migration.up(sequelize, transaction);
+            await sequelize.query('INSERT INTO cardplan_migrations (version) VALUES ($version)', {
+                bind: { version: migration.version }, transaction
+            });
+            console.log(`Migração ${migration.version} aplicada.`);
+        }
+    });
+}
+
+async function migrateDatabase(initialize) {
+    return sequelize.getDialect() === 'postgres' ? migratePostgres(initialize) : migrateMySql(initialize);
+}
+
 async function runDatabaseCommand(initialize) {
     try {
         await migrateDatabase(initialize);
@@ -60,4 +92,4 @@ async function runDatabaseCommand(initialize) {
 
 if (require.main === module) runDatabaseCommand();
 
-module.exports = { runDatabaseCommand };
+module.exports = { migrateDatabase, runDatabaseCommand };

@@ -2,6 +2,10 @@ const { Op, QueryTypes, Transaction } = require('sequelize');
 const { CartClient, InvoiceEntry, InvoiceReceipt, sequelize } = require('../models');
 const { buildReceivables } = require('./invoiceReceiptController');
 
+const columns = 'dueDate reviewedAt cardName cartCardId userId invoiceId amountCents cartClientId canceledAt'.split(' ');
+const queryInterface = sequelize.getQueryInterface();
+const column = Object.fromEntries(columns.map(name => [name, queryInterface.quoteIdentifier(name)]));
+
 async function getConsolidatedReceivables(req, res) {
     const { cartClientId } = req.params;
     const { month, includeOverdue } = req.query;
@@ -20,25 +24,25 @@ async function getConsolidatedReceivables(req, res) {
         // Saldos são apurados por fatura. Um crédito em um cartão não quita outro cartão.
         const invoices = await sequelize.query(`
             WITH period AS (
-                SELECT i.id, i.dueDate, i.reviewedAt, c.name AS cardName
-                FROM card_invoices i JOIN cart_cards c ON c.id = i.cartCardId AND c.userId = i.userId
-                WHERE i.userId = :userId AND i.dueDate <= :lastDate
-                    ${includeOverdue ? '' : 'AND i.dueDate >= :firstDate'}
+                SELECT i.id, i.${column.dueDate}, i.${column.reviewedAt}, c.name AS ${column.cardName}
+                FROM card_invoices i JOIN cart_cards c ON c.id = i.${column.cartCardId} AND c.${column.userId} = i.${column.userId}
+                WHERE i.${column.userId} = :userId AND i.${column.dueDate} <= :lastDate
+                    ${includeOverdue ? '' : `AND i.${column.dueDate} >= :firstDate`}
             ),
             movements AS (
-                SELECT e.invoiceId, e.amountCents AS balance
-                FROM invoice_entries e JOIN period p ON p.id = e.invoiceId
-                WHERE e.cartClientId = :cartClientId
+                SELECT e.${column.invoiceId}, e.${column.amountCents} AS balance
+                FROM invoice_entries e JOIN period p ON p.id = e.${column.invoiceId}
+                WHERE e.${column.cartClientId} = :cartClientId
                 UNION ALL
-                SELECT r.invoiceId, -r.amountCents
-                FROM invoice_receipts r JOIN period p ON p.id = r.invoiceId
-                WHERE r.cartClientId = :cartClientId AND r.canceledAt IS NULL
+                SELECT r.${column.invoiceId}, -r.${column.amountCents}
+                FROM invoice_receipts r JOIN period p ON p.id = r.${column.invoiceId}
+                WHERE r.${column.cartClientId} = :cartClientId AND r.${column.canceledAt} IS NULL
             ),
             outstanding AS (
-                SELECT invoiceId FROM movements GROUP BY invoiceId HAVING SUM(balance) > 0
+                SELECT ${column.invoiceId} FROM movements GROUP BY ${column.invoiceId} HAVING SUM(balance) > 0
             )
-            SELECT p.* FROM period p JOIN outstanding o ON o.invoiceId = p.id
-            ORDER BY p.dueDate, p.cardName, p.id
+            SELECT p.* FROM period p JOIN outstanding o ON o.${column.invoiceId} = p.id
+            ORDER BY p.${column.dueDate}, p.${column.cardName}, p.id
         `, {
             type: QueryTypes.SELECT, transaction,
             replacements: { userId, cartClientId, firstDate: `${month}-01`, lastDate: `${month}-${lastDay}` }

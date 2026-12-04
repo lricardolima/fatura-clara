@@ -1,3 +1,4 @@
+const { matchingText } = require('../services/databaseText');
 const User = require('../models/userModel');
 const CartClient = require('../models/cartClientModel');
 const CartCard = require('../models/cartCardModel');
@@ -44,7 +45,7 @@ const validateUsername = async (username, userId) => {
     if (username.length < 2) return 'Username must be at least 2 characters';
     if (/\d/.test(username)) return 'Username must not contain numbers';
 
-    const existingUser = await User.findOne({ where: { username } });
+    const existingUser = await User.findOne({ where: matchingText('username', username) });
     if (existingUser && existingUser.id !== userId) return 'Username already exists';
 
     return '';  // Retorna string vazia se não houver erro
@@ -55,7 +56,7 @@ const validateClientName = async (name, userId) => {
     if (name.length < 2) return 'Client name must be at least 2 characters';
     if (/\d/.test(name)) return 'Client name must not contain numbers';
 
-    const existingClient = await CartClient.findOne({ where: { name, userId } });
+    const existingClient = await CartClient.findOne({ where: matchingText('name', name, { userId }) });
     if (existingClient) return 'Client name already exists';
 
     return '';  // Retorna string vazia se não houver erro
@@ -66,7 +67,7 @@ const validateCardName = async (name, userId) => {
     if (name.length < 2) return 'Card name must be at least 2 characters';
     if (/\d/.test(name)) return 'Card name must not contain numbers';
 
-    const existingCard = await CartCard.findOne({ where: { name, userId } });
+    const existingCard = await CartCard.findOne({ where: matchingText('name', name, { userId }) });
     if (existingCard) return 'Card name already exists';
 
     return '';  // Retorna string vazia se não houver erro

@@ -1,3 +1,4 @@
+const { matchingText } = require('../services/databaseText');
 const bcrypt = require('bcrypt');
 const { v4: uuidv4 } = require('uuid');
 const jwt = require('jsonwebtoken');
@@ -86,7 +87,7 @@ const loginUser = async (req, res) => {
     }
 
     try {
-        const user = await User.findOne({ where: { username: username.trim() } });
+        const user = await User.findOne({ where: matchingText('username', username.trim()) });
         const match = await bcrypt.compare(password, user?.password || placeholderPasswordHash);
         if (!user || !match) {
             return res.status(401).json({ message: 'Nome de usuário ou senha incorretos.' });
@@ -177,7 +178,7 @@ const requestPasswordReset = async (req, res) => {
     }
 
     try {
-        const user = await User.findOne({ where: { email: email.trim() } });
+        const user = await User.findOne({ where: matchingText('email', email.trim()) });
         if (user) {
             const token = crypto.randomBytes(32).toString('hex');
             const digest = resetTokenDigest(token);

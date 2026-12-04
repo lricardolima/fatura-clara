@@ -9,10 +9,12 @@ dist/
 
 # Configurações locais do IntelliJ
 .idea/
-.allai/
 
 # Arquivos de execução e backups
 /backend/uploads/
 /backups/
 *.sql
 /*.zip
+
+# Arquivos locais do Wrangler
+.wrangler/

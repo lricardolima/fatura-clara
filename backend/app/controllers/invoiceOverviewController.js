@@ -1,6 +1,10 @@
 const { QueryTypes } = require('sequelize');
 const { sequelize } = require('../models');
 
+const columns = 'dueDate reviewedAt reportedTotalCents cartCardId cardName userId invoiceId cartClientId amountCents canceledAt receivedCents outstandingCents'.split(' ');
+const queryInterface = sequelize.getQueryInterface();
+const column = Object.fromEntries(columns.map(name => [name, queryInterface.quoteIdentifier(name)]));
+
 async function getOverview(req, res) {
     const { month } = req.query;
     if (typeof month !== 'string' || !/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month)) {
@@ -11,32 +15,32 @@ async function getOverview(req, res) {
     const lastDay = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
     const rows = await sequelize.query(`
         WITH invoices AS (
-            SELECT i.id, i.dueDate, i.reviewedAt, i.reportedTotalCents, c.name AS cardName
-            FROM card_invoices i JOIN cart_cards c ON c.id = i.cartCardId
-            WHERE i.userId = :userId AND i.dueDate BETWEEN :firstDate AND :lastDate
+            SELECT i.id, i.${column.dueDate}, i.${column.reviewedAt}, i.${column.reportedTotalCents}, c.name AS ${column.cardName}
+            FROM card_invoices i JOIN cart_cards c ON c.id = i.${column.cartCardId}
+            WHERE i.${column.userId} = :userId AND i.${column.dueDate} BETWEEN :firstDate AND :lastDate
         ),
         movements AS (
-            SELECT e.invoiceId, e.cartClientId, e.amountCents AS charge, 0 AS received
-            FROM invoice_entries e JOIN invoices i ON i.id = e.invoiceId
-            WHERE e.cartClientId IS NOT NULL
+            SELECT e.${column.invoiceId}, e.${column.cartClientId}, e.${column.amountCents} AS charge, 0 AS received
+            FROM invoice_entries e JOIN invoices i ON i.id = e.${column.invoiceId}
+            WHERE e.${column.cartClientId} IS NOT NULL
             UNION ALL
-            SELECT r.invoiceId, r.cartClientId, 0, r.amountCents
-            FROM invoice_receipts r JOIN invoices i ON i.id = r.invoiceId
-            WHERE r.canceledAt IS NULL
+            SELECT r.${column.invoiceId}, r.${column.cartClientId}, 0, r.${column.amountCents}
+            FROM invoice_receipts r JOIN invoices i ON i.id = r.${column.invoiceId}
+            WHERE r.${column.canceledAt} IS NULL
         ),
         people AS (
-            SELECT invoiceId, cartClientId, SUM(charge) AS charged, SUM(received) AS received
-            FROM movements GROUP BY invoiceId, cartClientId
+            SELECT ${column.invoiceId}, ${column.cartClientId}, SUM(charge) AS charged, SUM(received) AS received
+            FROM movements GROUP BY ${column.invoiceId}, ${column.cartClientId}
         ),
         summaries AS (
-            SELECT invoiceId, SUM(received) AS receivedCents,
-                SUM(GREATEST(charged - received, 0)) AS outstandingCents
-            FROM people GROUP BY invoiceId
+            SELECT ${column.invoiceId}, SUM(received) AS ${column.receivedCents},
+                SUM(GREATEST(charged - received, 0)) AS ${column.outstandingCents}
+            FROM people GROUP BY ${column.invoiceId}
         )
-        SELECT i.*, COALESCE(s.receivedCents, 0) AS receivedCents,
-            COALESCE(s.outstandingCents, 0) AS outstandingCents
-        FROM invoices i LEFT JOIN summaries s ON s.invoiceId = i.id
-        ORDER BY i.dueDate, i.id
+        SELECT i.*, COALESCE(s.${column.receivedCents}, 0) AS ${column.receivedCents},
+            COALESCE(s.${column.outstandingCents}, 0) AS ${column.outstandingCents}
+        FROM invoices i LEFT JOIN summaries s ON s.${column.invoiceId} = i.id
+        ORDER BY i.${column.dueDate}, i.id
     `, {
         type: QueryTypes.SELECT,
         replacements: { userId: req.user.id, firstDate: `${month}-01`, lastDate: `${month}-${lastDay}` }

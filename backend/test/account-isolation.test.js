@@ -4,9 +4,10 @@ const { once } = require('node:events');
 const test = require('node:test');
 
 test('isola perfis, imagens, responsáveis e cartões entre duas contas', {
-    skip: process.env.CARDPLAN_TEST_MYSQL !== '1'
+    skip: process.env.FATURA_TEST_DATABASE !== '1' && process.env.CARDPLAN_TEST_MYSQL !== '1'
 }, async t => {
     assert.equal(process.env.DB_NAME, 'cardplan_test');
+    assert.ok(!process.env.DATABASE_URL, 'Use as variáveis do banco descartável nos testes.');
     process.env.NODE_ENV = 'production';
 
     const { start } = require('../server');

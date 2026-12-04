@@ -11,7 +11,9 @@ function passwordResetMailer(env = process.env) {
     const issues = [];
     if (!host) issues.push('Informe SMTP_HOST com o servidor do provedor de e-mail.');
     else if (!/^[a-z0-9.-]+$/i.test(host)) issues.push('Informe somente o nome do servidor em SMTP_HOST, sem protocolo nem porta.');
-    if (!from) issues.push('Informe SMTP_FROM ou EMAIL_USER com o e-mail remetente.');
+    if (host?.toLowerCase() === 'smtp-relay.brevo.com' && !env.SMTP_FROM?.trim()) {
+        issues.push('Para Brevo, informe o remetente autorizado em SMTP_FROM. EMAIL_USER é o login SMTP.');
+    } else if (!from) issues.push('Informe SMTP_FROM ou EMAIL_USER com o e-mail remetente.');
     if (Boolean(user) !== Boolean(pass)) issues.push('Preencha EMAIL_USER e EMAIL_PASS juntos para autenticar no SMTP.');
     if (!Number.isInteger(port) || port < 1 || port > 65535) issues.push('Informe uma porta válida em SMTP_PORT.');
     if (secureSetting && !['true', 'false'].includes(secureSetting)) issues.push('Use true, false ou deixe SMTP_SECURE em branco.');

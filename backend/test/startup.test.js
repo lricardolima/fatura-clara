@@ -2,6 +2,8 @@ const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const test = require('node:test');
 
+delete process.env.DATABASE_URL;
+
 Object.assign(process.env, {
     NODE_ENV: 'test',
     DB_NAME: 'cardplan_test',
@@ -37,6 +39,16 @@ test('serve as rotas oficiais sem criar ou alterar tabelas na inicialização', 
     });
 
     const origin = `http://127.0.0.1:${server.address().port}`;
+    const health = await fetch(`${origin}/api/health`);
+    assert.deepEqual(await health.json(), { status: 'ok' });
+    const preflight = await fetch(`${origin}/api/invoices`, { method: 'OPTIONS', headers: {
+        Origin: process.env.FRONTEND_ORIGIN,
+        'Access-Control-Request-Method': 'GET',
+        'Access-Control-Request-Headers': 'authorization'
+    } });
+    assert.equal(preflight.status, 204);
+    assert.equal(preflight.headers.get('access-control-allow-origin'), process.env.FRONTEND_ORIGIN);
+
     for (const resource of ['cart-card', 'cart-client']) {
         const response = await fetch(`${origin}/api/${resource}/add`, { method: 'POST' });
         assert.equal(response.status, 401, `A criação de ${resource} exige autenticação`);

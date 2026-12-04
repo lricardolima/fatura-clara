@@ -9,6 +9,13 @@ const { getConsolidatedReceivables } = require('../controllers/consolidatedRecei
 const router = express.Router();
 router.use(authenticateToken);
 
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+for (const [parameter, label] of [['invoiceId', 'Fatura não encontrada.'],
+    ['entryId', 'Lançamento não encontrado.'], ['receiptId', 'Recebimento não encontrado.']]) {
+    router.param(parameter, (_req, res, next, value) =>
+        uuidPattern.test(value) ? next() : res.status(404).json({ message: label }));
+}
+
 function handle(action) {
     return async (req, res) => {
         try {

@@ -21,6 +21,7 @@ function createApp() {
     });
 
     app.use(cors({ origin: process.env.FRONTEND_ORIGIN || 'http://localhost:5173' }));
+    app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
     app.use(express.json());
     app.use('/api', userRoutes);
     app.use('/api/cart-client', cartClientRoutes);

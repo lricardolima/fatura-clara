@@ -1,0 +1,55 @@
+name: Verificações do Fatura Clara
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CARDPLAN_TEST_MYSQL: '1'
+      DB_DIALECT: mysql
+      DB_HOST: 127.0.0.1
+      DB_NAME: cardplan_test
+      DB_USER: cardplan_test
+      DB_PASSWORD: cardplan_ci_local
+      JWT_SECRET: cardplan_ci_test_only
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_RANDOM_ROOT_PASSWORD: 'yes'
+          MYSQL_DATABASE: cardplan_test
+          MYSQL_USER: cardplan_test
+          MYSQL_PASSWORD: cardplan_ci_local
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysql --protocol=TCP -h 127.0.0.1 -u cardplan_test --password=cardplan_ci_local cardplan_test -e 'SELECT 1'"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - run: npm ci --prefix backend
+      - run: npm ci --prefix frontend
+      - run: npm --prefix backend run db:init
+      - run: npm run verify

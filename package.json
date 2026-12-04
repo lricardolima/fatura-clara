@@ -1,0 +1,8 @@
+{
+  "name": "fatura-clara",
+  "private": true,
+  "scripts": {
+    "verify": "npm --prefix backend test && npm --prefix frontend run lint && npm --prefix frontend run build",
+    "dev": "npm --prefix frontend run dev -- --host 0.0.0.0"
+  }
+}

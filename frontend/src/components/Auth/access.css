@@ -1,0 +1,107 @@
+.fc-access {
+    display: grid;
+    grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr);
+    min-height: 100dvh;
+    color: var(--fc-ink);
+    background: #fff;
+}
+.fc-access-aside {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 4rem;
+    background: #0b214b;
+    color: #fff;
+    padding: clamp(1.5rem, 5vw, 4.25rem);
+}
+.fc-access-aside::before, .fc-access-aside::after {
+    position: absolute;
+    z-index: -1;
+    content: "";
+    width: clamp(20rem, 47vw, 43rem);
+    aspect-ratio: 1;
+    border: 1px solid #365387;
+    border-radius: 35%;
+    rotate: -34deg;
+    right: -66%;
+    top: -18%;
+}
+.fc-access-aside::after {
+    top: -27%;
+    right: -58%;
+    border-color: #ff7900;
+    opacity: .38;
+}
+.fc-access-brand {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: .7rem;
+    letter-spacing: -.055em;
+    font-size: 1.6rem;
+    font-weight: 770;
+    color: #fff;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.fc-access-brand > span {
+    display: grid;
+    place-items: center;
+    width: 2.45rem;
+    aspect-ratio: 1;
+    border-radius: .7rem;
+    background: var(--fc-orange);
+    color: var(--fc-blue);
+    font-size: 1.18rem;
+}
+.fc-access-brand strong { color: var(--fc-orange); margin-left: -.7rem; }
+.fc-access-copy { max-width: 31rem; margin-bottom: clamp(0rem, 8vw, 9rem); }
+.fc-access-copy > p { font-size: clamp(2.05rem, 4.8vw, 4.2rem); line-height: 1.04; font-weight: 770; letter-spacing: -.065em; }
+.fc-access-copy ul { display: grid; gap: .65rem; margin-top: 1.5rem; color: #e2ebff; }
+.fc-access-copy li { display: flex; gap: .58rem; align-items: baseline; }
+.fc-access-copy svg { flex-shrink: 0; color: #ffab61; }
+.fc-access-main { display: grid; align-items: center; padding: clamp(1rem, 5vw, 4rem); }
+.fc-access-content { width: min(100%, 29rem); margin: 0 auto; }
+.fc-access-content header { margin-bottom: 1.35rem; }
+.fc-access-content h1 { font-size: clamp(2rem, 4vw, 2.85rem); font-weight: 780; letter-spacing: -.06em; line-height: 1.08; color: var(--fc-blue); }
+.fc-access-content header p { color: var(--fc-muted); margin-top: .48rem; }
+.fc-access-form fieldset { display: grid; gap: .95rem; }
+.fc-access-field { display: grid; gap: .35rem; min-width: 0; }
+.fc-access-field label { font-size: .9rem; font-weight: 680; }
+.fc-access-field input {
+    width: 100%; min-width: 0; min-height: 46px; border: 1px solid #aebbd1; border-radius: .65rem;
+    padding: .55rem .7rem; background: #fff; color: var(--fc-ink); font: inherit;
+}
+.fc-access-field input[aria-invalid=true] { border-color: #a84b3a; }
+.fc-access-field input::placeholder { color: var(--fc-muted); }
+.fc-access-field small { color: var(--fc-muted); font-size: .875rem; }
+.fc-access-contact { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: .75rem; }
+.fc-access-password { position: relative; }
+.fc-access-password input { padding-right: 3rem; }
+.fc-access-password button {
+    position: absolute; top: 3px; right: 3px; bottom: 3px; display: grid; place-items: center;
+    width: 2.5rem; border-radius: .55rem; border: 0; background: transparent; cursor: pointer;
+    color: #2a4c83; font: inherit;
+}
+.fc-access-password button:hover:not(:disabled) { background: #eff4ff; }
+.fc-access-recovery { justify-self: end; font-size: .9rem; }
+.fc-access-content a:not(.fc-button) { color: #244985; font-weight: 680; text-underline-offset: .17em; }
+.fc-access-submit { width: 100%; min-height: 47px; }
+.fc-access-content footer { margin-top: 1.15rem; color: var(--fc-muted); text-align: center; }
+.fc-access-error, .fc-access-success { border-radius: .55rem; padding: .55rem .65rem; font-size: .9rem; }
+.fc-access-error { background: #fff1ec; color: #8f3327; }
+.fc-access-success { margin-bottom: .75rem; background: #e6f4ee; color: #155b43; }
+@media (max-width: 780px) {
+    .fc-access { grid-template-columns: minmax(0, 1fr); }
+    .fc-access-aside { padding: 1rem 1.25rem; }
+    .fc-access-copy { display: none; }
+    .fc-access-main { align-items: start; padding: 1.45rem 1.1rem 2rem; }
+}
+@media (max-width: 440px) {
+    .fc-access-contact { grid-template-columns: minmax(0, 1fr); }
+}
+
+.fc-access-content > .fc-access-error { margin-bottom: .75rem; }

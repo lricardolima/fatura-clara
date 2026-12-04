@@ -1,0 +1,43 @@
+.fc-directory { max-width: 1320px; margin: 0 auto; padding: clamp(1rem, 4vw, 3.25rem); }
+.fc-directory-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.15rem; align-items: start; }
+.fc-directory-layout.fc-directory-with-form { grid-template-columns: minmax(250px, .8fr) minmax(0, 1.45fr); }
+.fc-directory-list { min-width: 0; }
+.fc-directory-search, .fc-directory-form, .fc-client-list, .fc-directory-empty, .fc-directory-card { border: 1px solid var(--fc-line); background: #fff; border-radius: 1rem; }
+.fc-directory-search { display: flex; align-items: center; gap: .65rem; max-width: 430px; margin-bottom: 1rem; padding: .13rem .8rem; color: var(--fc-muted); }
+.fc-directory-search input { border: 0; outline-offset: -2px; min-width: 0; flex: 1; background: transparent; color: var(--fc-ink); padding: .55rem 0; font: inherit; }
+.fc-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 246px), 1fr)); gap: .95rem; }
+.fc-directory-card { padding: .7rem; }
+.fc-card-face { min-height: 124px; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; gap: .6rem; padding: .9rem; border-radius: .75rem; background: linear-gradient(125deg, #102955, #264a83); color: #fff; }
+.fc-card-face svg { color: #ffae69; width: 1.45rem; height: 1.45rem; }
+.fc-card-face strong { font-size: 1.12rem; font-weight: 760; line-height: 1.2; overflow-wrap: anywhere; }
+.fc-directory-card dl { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; padding: .75rem .15rem; }
+.fc-directory-card dt { color: var(--fc-muted); font-size: .875rem; }
+.fc-directory-card dd { font-weight: 680; }
+.fc-directory-card .fc-item-actions { border-top: 1px solid var(--fc-line); padding: .5rem .1rem .05rem; justify-content: space-between; }
+.fc-item-actions { display: flex; gap: .5rem; align-items: center; }
+.fc-item-actions a, .fc-item-actions button { display: inline-flex; align-items: center; gap: .38rem; border: 1px solid var(--fc-line); border-radius: .55rem; color: var(--fc-ink); background: #f8faff; padding: .35rem .55rem; font: inherit; font-size: .875rem; text-decoration: none; cursor: pointer; }
+.fc-item-actions button { color: #943323; }
+.fc-item-actions a:hover, .fc-item-actions button:hover:not(:disabled) { background: #edf1fb; }
+.fc-client-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .75rem; align-items: center; padding: .75rem .85rem; }
+.fc-client-row + .fc-client-row { border-top: 1px solid var(--fc-line); }
+.fc-client-avatar { display: grid; place-items: center; border-radius: .7rem; width: 2.55rem; height: 2.55rem; background: #eaf1ff; color: #28497d; font-size: .9rem; font-weight: 720; }
+.fc-client-row strong { font-weight: 700; overflow-wrap: anywhere; }
+.fc-directory-empty { display: grid; justify-items: center; gap: .75rem; text-align: center; min-height: 150px; align-content: center; padding: 1.1rem; color: var(--fc-muted); }
+.fc-directory-empty svg { color: var(--fc-blue); width: 1.9rem; height: 1.9rem; }
+.fc-directory-form { padding: 1rem; }
+.fc-directory-form h2 { font-size: 1.15rem; font-weight: 740; margin-bottom: .85rem; }
+.fc-directory-form label { display: grid; gap: .3rem; font-size: .9rem; font-weight: 650; min-width: 0; margin-bottom: .7rem; }
+.fc-directory-form input { width: 100%; border: 1px solid #aebbd1; border-radius: .58rem; min-height: 42px; font: inherit; padding: .45rem .65rem; color: var(--fc-ink); }
+.fc-billing-fields { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.fc-directory-form p { color: var(--fc-muted); font-size: .875rem; }
+.fc-directory-actions, .fc-delete-prompt { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; margin-top: .75rem; }
+.fc-directory-actions a { color: var(--fc-ink); }
+.fc-delete-prompt { border: 1px solid #eecac1; border-radius: .75rem; background: #fff5f1; padding: .75rem; margin: 0 0 .75rem; }
+.fc-delete-prompt button { padding: .35rem .55rem; border-radius: .45rem; border: 1px solid #edcec6; color: #852e1e; background: #fff; cursor: pointer; font: inherit; }
+.fc-directory > .invoice-notice { margin-bottom: .75rem; }
+@media (max-width: 780px) { .fc-directory-layout.fc-directory-with-form { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 420px) {
+    .fc-client-row { gap: .45rem; padding: .6rem .55rem; }
+    .fc-client-row .fc-item-actions { gap: .2rem; }
+    .fc-client-row .fc-item-actions a, .fc-client-row .fc-item-actions button { padding: .3rem; }
+}

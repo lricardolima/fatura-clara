@@ -1,0 +1,104 @@
+/* Estilo geral do container do perfil */
+.profile-container {
+    max-width: 600px;
+    margin: 50px auto;
+    padding: 20px;
+    background-color: #fff;
+    border-radius: 10px;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    font-family: 'Arial', sans-serif;
+}
+
+/* Estilo do título do perfil */
+.profile-title {
+    text-align: center;
+    font-size: 24px;
+    font-weight: bold;
+    color: #333;
+    margin-bottom: 20px;
+}
+
+/* Estilo para as informações do perfil */
+.profile-info {
+    font-size: 16px;
+    color: #555;
+    margin: 10px 0;
+    border-bottom: 1px solid #e0e0e0;
+    padding-bottom: 10px;
+}
+
+/* Estilo para a seção de edição do perfil */
+.profile-edit {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+/* Estilo para os labels */
+.profile-label {
+    font-size: 14px;
+    color: #666;
+    margin-bottom: 5px;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Estilo para os inputs */
+.profile-input {
+    width: 100%;
+    padding: 10px;
+    font-size: 16px;
+    border: 1px solid #ddd;
+    border-radius: 5px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.profile-input:focus {
+    border-color: #007BFF;
+    box-shadow: 0 0 5px rgba(0, 123, 255, 0.5);
+}
+
+/* Estilo para os botões */
+.profile-button {
+    padding: 10px 20px;
+    font-size: 16px;
+    color: #fff;
+    background-color: #007BFF;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background-color 0.3s;
+    align-self: flex-start;
+}
+
+.profile-button:hover {
+    background-color: #0056b3;
+}
+
+/* Estilo para a mensagem de erro */
+.profile-error {
+    color: #d9534f;
+    font-size: 14px;
+    margin-top: -10px;
+}
+
+/* Estilo para a mensagem de carregamento */
+.loading-message {
+    text-align: center;
+    font-size: 18px;
+    color: #666;
+}
+
+/* Estilo para a imagem do QR Code */
+.profile-qrcode {
+    text-align: center;
+    margin-top: 20px;
+}
+
+.profile-qrcode img {
+    max-width: 150px;
+    border: 1px solid #ddd;
+    border-radius: 5px;
+    padding: 5px;
+}

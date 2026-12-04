@@ -1,0 +1,55 @@
+/* Contêiner principal */
+.container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    background-color: #f4f4f4;
+    text-align: center;
+}
+
+/* Estilos do Fieldset */
+.error-container {
+    border: 2px solid #e0e0e0;
+    border-radius: 10px;
+    padding: 30px;
+    background-color: #fff;
+    box-shadow: 0px 0px 10px rgba(0, 0, 0, 0.1);
+}
+
+/* Estilos do Título */
+.title {
+    font-size: 24px;
+    font-weight: bold;
+    color: #333;
+    margin-bottom: 20px;
+}
+
+/* Estilos do Parágrafo */
+.error-container p {
+    color: #666;
+    font-size: 16px;
+    margin: 10px 0;
+}
+
+/* Estilos do Link */
+.btn-home {
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
+    color: #fff;
+    background-color: #007bff;
+    padding: 10px 20px;
+    border-radius: 5px;
+    transition: background-color 0.3s;
+    font-size: 16px;
+    margin-top: 20px;
+}
+
+.btn-home:hover {
+    background-color: #0056b3;
+}
+
+.btn-home svg {
+    margin-right: 8px;
+}

@@ -63,10 +63,24 @@
 }
 .invoice-create-fields, .invoice-inline-form { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: .7rem; align-items: end; margin-bottom: .7rem; }
 .invoice-inline-form { margin-top: 1rem; }
-.invoice-entry-fields { display: grid; grid-template-columns: 2fr 1fr 1fr 1.3fr; gap: .65rem; align-items: end; }
-.invoice-parcel-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: .3rem; }
-.invoice-installment-preview { grid-column: 1 / -1; }
-.invoice-entry-draft { margin-bottom: .7rem; padding: .7rem; border: 1px solid var(--line); border-radius: 9px; }
+.invoice-entry-fields { container: invoice-entry / inline-size; display: grid; gap: .85rem; }
+.invoice-entry-primary, .invoice-entry-options {
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: .65rem; align-items: end;
+}
+.invoice-entry-fields label { overflow-wrap: anywhere; }
+.invoice-entry-draft { min-inline-size: 0; margin-bottom: .7rem; padding: .7rem; border: 1px solid var(--line); border-radius: 9px; }
+
+@container invoice-entry (min-width: 27rem) {
+    .invoice-entry-primary, .invoice-entry-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .invoice-description { grid-column: 1 / -1; }
+}
+@container invoice-entry (min-width: 45rem) {
+    .invoice-entry-primary { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1.4fr); }
+    .invoice-entry-options { grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
+    .invoice-entry-mode { grid-column: span 2; }
+    .invoice-description { grid-column: auto; }
+}
+
 .invoice-entry-draft legend { padding: 0 .35rem; font-weight: 600; }
 .invoice-entry-draft > button { margin-top: .5rem; }
 .invoice-history { border-top: 1px solid var(--line); margin-top: .9rem; padding-top: .7rem; }
@@ -87,8 +101,6 @@
 .invoice-page > .invoice-error { margin-bottom: .7rem; }
 @media (max-width: 820px) {
     .invoice-layout { grid-template-columns: minmax(0, 1fr); }
-    .invoice-entry-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .invoice-description { grid-column: span 2; }
 }
 @media (max-width: 520px) {
     .invoice-page-heading, .invoice-section-heading { flex-wrap: wrap; }

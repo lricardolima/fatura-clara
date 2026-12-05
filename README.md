@@ -85,7 +85,7 @@ No formulário **Nova linha**, selecione o **Responsável**. Para uma compra nov
 
 A fatura prevista mostra o total dos lançamentos e deixa o valor informado em branco. Quando receber a fatura oficial, selecione **Informar total da fatura**, registre o valor do banco e faça a conferência. O agendamento preserva faturas já conferidas. Se uma delas estiver no período das parcelas, reabra-a antes de tentar gravar o lote. Ao editar ou excluir um lançamento salvo, a alteração se aplica à parcela selecionada.
 
-Para digitar uma cobrança que já veio numerada na fatura, use **Parcela já informada na fatura** e digite apenas o valor daquela parcela. O histórico de lançamentos anteriores continua usando **Parcelas previstas** como sugestões enquanto não houver parcelas registradas. Faturas antigas sem responsável podem ser corrigidas pela edição do lançamento.
+Para digitar uma cobrança que já veio numerada na fatura, use **Parcela da fatura** e digite apenas o valor daquela parcela. O histórico de lançamentos anteriores continua usando **Parcelas previstas** como sugestões enquanto não houver parcelas registradas. Faturas antigas sem responsável podem ser corrigidas pela edição do lançamento.
 
 Para programar pela API, envie `purchaseTotalCents`, `installmentQuantity`, `cartClientId` e um UUID v4 em `clientEntryId`, junto com `type: "purchase"` e a descrição. Use `amountCents` para informar o valor de uma linha que já consta na fatura. O lote e as novas faturas são gravados na mesma transação.
 

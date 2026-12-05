@@ -4,7 +4,7 @@ const { monthsBetween } = require('./billingCycle');
 
 async function getInstallmentSuggestions(invoice, transaction) {
     const entries = await InvoiceEntry.findAll({
-        where: { seriesId: { [Op.ne]: null }, type: 'purchase', installmentQuantity: { [Op.gt]: 1 } },
+        where: { purchaseTotalCents: null, seriesId: { [Op.ne]: null }, type: 'purchase', installmentQuantity: { [Op.gt]: 1 } },
         include: {
             model: CardInvoice,
             as: 'invoice',

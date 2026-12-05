@@ -13,6 +13,7 @@ InvoiceEntry.init({
     description: { type: DataTypes.STRING, allowNull: false },
     transactionDate: DataTypes.DATEONLY,
     amountCents: { type: DataTypes.INTEGER, allowNull: false },
+    purchaseTotalCents: DataTypes.INTEGER,
     installmentNumber: DataTypes.SMALLINT,
     installmentQuantity: DataTypes.SMALLINT
 }, {

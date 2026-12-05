@@ -62,7 +62,7 @@ O teste com MySQL usa um banco dedicado chamado `cardplan_test`. Depois de criar
 
 ## Faturas na API
 
-Uma fatura pertence a um cartão e tem um vencimento e o valor informado pelo usuário. Cada linha guarda o valor efetivamente cobrado naquela fatura, com um responsável opcional. Use números inteiros em centavos. Uma compra à vista pode omitir os campos de parcelamento. Em uma compra parcelada, informe o número da parcela e a quantidade total conforme constam na fatura. Os tipos são `purchase` e `fee` com valores positivos e `refund` com valor negativo.
+Uma fatura pertence a um cartão e tem um vencimento e o valor informado pelo usuário. Cada linha guarda o valor efetivamente cobrado naquela fatura, com um responsável obrigatório nos lançamentos novos. Use números inteiros em centavos. Uma compra à vista pode omitir os campos de parcelamento. Em uma compra parcelada, informe o número da parcela e a quantidade total conforme constam na fatura. Os tipos são `purchase` e `fee` com valores positivos e `refund` com valor negativo.
 
 | Rota autenticada | Operação |
 | --- | --- |
@@ -70,7 +70,7 @@ Uma fatura pertence a um cartão e tem um vencimento e o valor informado pelo us
 | `POST /api/invoices` | Cria a fatura com `cartCardId`, `dueDate` no formato `AAAA-MM-DD` e `reportedTotalCents`. |
 | `GET /api/invoices/:invoiceId` | Traz os lançamentos e os totais. A diferença é o valor informado menos o valor registrado. |
 | `PUT /api/invoices/:invoiceId` | Atualiza `dueDate` e `reportedTotalCents`. |
-| `POST /api/invoices/:invoiceId/entries` | Adiciona uma linha com `type`, `description` e `amountCents`. Campos opcionais são `transactionDate`, `cartClientId`, `legacyPurchaseId`, `installmentNumber` e `installmentQuantity`. |
+| `POST /api/invoices/:invoiceId/entries` | Adiciona uma linha com `type`, `description` e `amountCents`. `cartClientId` é obrigatório. Campos opcionais são `transactionDate`, `legacyPurchaseId`, `installmentNumber` e `installmentQuantity`. |
 | `PUT /api/invoices/:invoiceId/entries/:entryId` | Substitui os dados da linha. Omita `legacyPurchaseId` para preservar o vínculo existente ou envie `null` para removê-lo. |
 | `DELETE /api/invoices/:invoiceId/entries/:entryId` | Remove a linha da fatura. |
 | `GET /api/invoices/unlinked-purchases` | Lista compras do histórico sem vínculo com uma fatura. Aceita o filtro `cartCardId`. |
@@ -81,7 +81,13 @@ As compras antigas continuam nos registros originais do banco. Na revisão, vinc
 
 Em **Cartões**, informe o dia de corte e o dia de vencimento. Em **Faturas → Nova fatura**, selecione o cartão, informe a data da compra e use **Localizar pela data**. Com corte no dia 20 e vencimento no dia 25, uma compra do dia 20 entra na fatura do mês e uma do dia 21 entra na próxima. Se o mês não tiver o dia configurado, vale o último dia do mês. Quando o dia de vencimento é anterior ao dia de corte, o vencimento fica no mês seguinte ao corte. Você pode ajustar as datas para refletir a fatura emitida pelo banco.
 
-Ao criar ou abrir uma fatura posterior do mesmo cartão, **Parcelas previstas** reaproveita as compras parceladas que já foram salvas em faturas anteriores. Aceite uma sugestão ou adicione todas, ajuste os valores se necessário e salve. Cada parcela de uma mesma série tem um registro único. Compras do cadastro antigo podem ser revisadas na seção **Revisar compras antigas deste cartão**. Uma fatura só pode ser marcada como conferida quando a diferença for zero e todos os lançamentos tiverem responsável.
+No formulário **Nova linha**, selecione o **Responsável**. Para uma compra nova em **Compra inteira**, informe o valor total e o número de parcelas. Em uma compra de R$ 2.000,00 em 10 vezes, são lançados R$ 200,00 na fatura aberta e nas nove faturas seguintes do cartão. As parcelas reaproveitam faturas já existentes no mês. Quando não existe fatura, a aplicação cria uma **fatura prevista**. Somas que têm centavos indivisíveis distribuem um centavo extra pelas primeiras parcelas. O agendamento admite até 120 parcelas por compra.
+
+A fatura prevista mostra o total dos lançamentos e deixa o valor informado em branco. Quando receber a fatura oficial, selecione **Informar total da fatura**, registre o valor do banco e faça a conferência. O agendamento preserva faturas já conferidas. Se uma delas estiver no período das parcelas, reabra-a antes de tentar gravar o lote. Ao editar ou excluir um lançamento salvo, a alteração se aplica à parcela selecionada.
+
+Para digitar uma cobrança que já veio numerada na fatura, use **Parcela já informada na fatura** e digite apenas o valor daquela parcela. O histórico de lançamentos anteriores continua usando **Parcelas previstas** como sugestões enquanto não houver parcelas registradas. Faturas antigas sem responsável podem ser corrigidas pela edição do lançamento.
+
+Para programar pela API, envie `purchaseTotalCents`, `installmentQuantity`, `cartClientId` e um UUID v4 em `clientEntryId`, junto com `type: "purchase"` e a descrição. Use `amountCents` para informar o valor de uma linha que já consta na fatura. O lote e as novas faturas são gravados na mesma transação.
 
 A API expõe a previsão em `GET /api/invoices/cycle?cartCardId=…&date=AAAA-MM-DD` e as parcelas previstas em `GET /api/invoices/:invoiceId/installment-suggestions`. `POST /api/invoices/:invoiceId/entries/batch` salva as linhas em uma transação. Para repetir o envio com segurança após uma falha de conexão, envie o mesmo UUID v4 em `clientEntryId` em cada linha. `PUT /api/invoices/:invoiceId/review` recebe `{ "reviewed": true }` para concluir a conferência ou `false` para reabrir.
 

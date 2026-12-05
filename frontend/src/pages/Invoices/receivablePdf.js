@@ -6,7 +6,7 @@ import { formatAmount, formatDate, monthLabel, receivableStatuses } from './form
 
 const money = cents => formatAmount(cents).replace(/\s/g, ' ');
 
-const invoiceLabel = invoice => `${invoice.cardName} · ${formatDate(invoice.dueDate)}`;
+const invoiceLabel = invoice => `${invoice.cardName} · ${formatDate(invoice.dueDate)}${invoice.isProjected ? ' (prevista)' : ''}`;
 
 function groupedRows(invoices, rows, columns) {
     return invoices.flatMap(invoice => {
@@ -41,7 +41,7 @@ export async function createReceivablePdf({ invoice, cardName, person, entryType
     doc.setFontSize(10);
     const metadata = consolidation
         ? `Vencimentos ${consolidation.includeOverdue ? 'até ' : 'de '}${monthLabel(consolidation.month)}`
-        : `Vencimento ${formatDate(invoice.dueDate)}${invoice.reviewedAt ? '' : ' · Fatura em conferência'}`;
+        : `Vencimento ${formatDate(invoice.dueDate)}${invoice.isProjected ? ' · Fatura prevista' : invoice.reviewedAt ? '' : ' · Fatura em conferência'}`;
     doc.text(metadata, 14, metadataY);
 
     autoTable(doc, {

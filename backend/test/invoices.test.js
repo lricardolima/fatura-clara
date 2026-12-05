@@ -106,7 +106,7 @@ test('registra e confere faturas, preserva o histórico e isola as contas', {
     const entries = `${path}/entries`;
     await request(path, { token: other, status: 404 });
     const purchase = { type: 'purchase', description: 'Parcela confirmada na fatura', amountCents: 10000 };
-    await create(entries, other, purchase, 404);
+    await create(entries, other, { ...purchase, cartClientId: otherClient.id }, 404);
     await create(entries, token, { ...purchase, cartClientId: otherClient.id }, 400);
     await create(entries, token, { ...purchase, installmentNumber: 4, installmentQuantity: 3 }, 400);
     await create(entries, token, { type: 'refund', description: 'Estorno incorreto', amountCents: 500 }, 400);
@@ -119,9 +119,12 @@ test('registra e confere faturas, preserva o histórico e isola as contas', {
         installmentNumber: 2,
         installmentQuantity: 3
     });
-    await create(entries, token, { ...purchase, legacyPurchaseId: legacy.id }, 409);
+    await create(entries, token, { ...purchase, legacyPurchaseId: legacy.id, cartClientId: client.id }, 409);
     await create(entries, token, { type: 'purchase', description: 'Compra à vista', amountCents: 12500, cartClientId: client.id });
-    const fee = await create(entries, token, { type: 'fee', description: 'Tarifa', amountCents: 2000 });
+    const feeData = { type: 'fee', description: 'Tarifa', amountCents: 2000 };
+    await create(entries, token, feeData, 400);
+    await create(`${entries}/batch`, token, { entries: [feeData] }, 400);
+    const fee = await InvoiceEntry.create({ ...feeData, invoiceId: invoice.id }); // Registro da versão anterior
     await create(entries, token, { type: 'refund', description: 'Estorno', amountCents: -500, cartClientId: client.id });
     assert.deepEqual((await request(path, { token })).summary, {
         recordedTotalCents: 24000, unassignedTotalCents: 2000, unassignedCount: 1, differenceCents: 0
@@ -228,4 +231,60 @@ test('registra e confere faturas, preserva o histórico e isola as contas', {
     await request(`${entries}/${linked.id}`, { token, method: 'DELETE', status: 204 });
     assert.deepEqual(await request('/invoices/unlinked-purchases', { token }), []);
     assert.equal((await request(path, { token })).summary.differenceCents, 10000);
+
+    const planCard = await create('/cart-card/add', token, { name: 'Cartão Parcelado', closingDay: 26, dueDay: 31 });
+    const firstPlannedInvoice = await create('/invoices', token, { cartCardId: planCard.id, dueDate: '2027-01-31', reportedTotalCents: 200000 });
+    const existingFuture = await create('/invoices', token, {
+        cartCardId: planCard.id, dueDate: '2027-02-26', reportedTotalCents: 75000
+    });
+    const plan = (description, purchaseTotalCents, installmentQuantity) => ({
+        clientEntryId: randomUUID(), type: 'purchase', description, cartClientId: client.id, purchaseTotalCents, installmentQuantity
+    });
+    const ten = plan('Compra de dez parcelas', 200000, 10);
+    const three = plan('Compra de três parcelas', 33000, 3);
+    const rounding = plan('Compra com arredondamento', 1000, 3);
+    const plannedEntries = `/invoices/${firstPlannedInvoice.id}/entries/batch`;
+    await create(plannedEntries, token, { entries: [{ ...ten, cartClientId: null }] }, 400);
+    await create(plannedEntries, token, { entries: [plan('Abaixo de um centavo', 2, 3)] }, 400);
+    await create(plannedEntries, token, { entries: [ten, { ...three, cartClientId: otherClient.id }] }, 400);
+    assert.equal((await request('/invoices', { token })).filter(item => item.cartCardId === planCard.id).length, 2);
+
+    const planBatch = { entries: [ten, three, rounding] };
+    const [createdPlan, replayedPlan] = await Promise.all([
+        create(plannedEntries, token, planBatch),
+        create(plannedEntries, token, planBatch)
+    ]);
+    assert.equal(createdPlan[0].id, replayedPlan[0].id);
+    assert.deepEqual(createdPlan.map(row => row.amountCents), [20000, 11000, 334]);
+    const schedule = (await request('/invoices', { token })).filter(item => item.cartCardId === planCard.id).reverse();
+    assert.equal(schedule.length, 10);
+    assert.equal(schedule[1].id, existingFuture.id);
+    assert.equal(schedule[1].reportedTotalCents, 75000);
+    assert.equal(schedule[2].dueDate, '2027-03-31');
+    assert.equal(schedule[2].isProjected, true);
+    assert.equal(schedule[3].dueDate, '2027-04-30');
+    assert.equal(schedule.at(-1).dueDate, '2027-10-31');
+
+    const details = await Promise.all(schedule.map(item => request(`/invoices/${item.id}`, { token })));
+    assert.equal(details[0].summary.recordedTotalCents, 31334);
+    assert.equal(details[1].summary.recordedTotalCents, 31333);
+    assert.equal(details[2].summary.recordedTotalCents, 31333);
+    assert.equal(details[2].summary.differenceCents, null);
+    assert.equal(details.at(-1).summary.recordedTotalCents, 20000);
+    assert.equal(details.flatMap(item => item.entries).reduce((sum, row) => sum + row.amountCents, 0), 234000);
+    assert.ok(details.every(item => item.entries.every(row => row.cartClientId === client.id)));
+    await request(`/invoices/${schedule[2].id}/review`, { token, method: 'PUT', body: { reviewed: true }, status: 409 });
+
+    await request('/invoices', { token, method: 'POST', status: 200, body: {
+        cartCardId: planCard.id, dueDate: '2027-03-28', reportedTotalCents: 31333
+    } });
+    const promoted = await request(`/invoices/${schedule[2].id}`, { token });
+    assert.equal(promoted.isProjected, false);
+    assert.equal(promoted.dueDate, '2027-03-28');
+    assert.equal(promoted.entries.length, 3);
+    await request(`/invoices/${promoted.id}/review`, { token, method: 'PUT', body: { reviewed: true } });
+    await create(plannedEntries, token, { entries: [plan('Lote com mês fechado', 20000, 12)] }, 409);
+    assert.equal((await request('/invoices', { token })).filter(item => item.cartCardId === planCard.id).length, 10);
+    assert.equal((await request(`/invoices/${firstPlannedInvoice.id}`, { token })).entries.length, 3);
+
 });

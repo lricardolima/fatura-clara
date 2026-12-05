@@ -116,7 +116,7 @@ export default function ConsolidatedReceivables() {
                                 <header>
                                     <div className="fc-consolidated-card">
                                         <FiCreditCard aria-hidden="true" />
-                                        <div><h2>{invoice.cardName}</h2><p>Vencimento {formatDate(invoice.dueDate)}</p></div>
+                                        <div><h2>{invoice.cardName}</h2><p>Vencimento {formatDate(invoice.dueDate)}{invoice.isProjected ? ' · Fatura prevista' : ''}</p></div>
                                     </div>
                                     <Link to={`/invoices/${invoice.id}`}>Abrir fatura</Link>
                                 </header>

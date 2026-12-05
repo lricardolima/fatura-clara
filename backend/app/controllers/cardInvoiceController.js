@@ -1,9 +1,11 @@
 const { randomUUID } = require('node:crypto');
 const { Op } = require('sequelize');
-const { CardInvoice, InvoiceEntry, CartCard, CartClient, CartCheck } = require('../models');
+const { CardInvoice, InvoiceEntry, CartCard, CartClient, CartCheck, sequelize } = require('../models');
 const { billingCycle, isBillingDay, isDate } = require('../services/billingCycle');
 const { getInstallmentSuggestions } = require('../services/invoiceInstallments');
 const { findInvoice, withInvoiceWrite } = require('../services/invoiceAccess');
+const { appendFutureInstallments, installmentCents, maxPlannedInstallments } = require('../services/installmentPlanning');
+const clientEntryIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 function isId(value) {
     return typeof value === 'string' && value.length > 0 && value.length <= 255;
@@ -72,11 +74,29 @@ async function createInvoice(req, res) {
         return res.status(400).json({ message: 'Informe o cartão, o vencimento e o total da fatura em centavos.' });
     }
 
-    const card = await CartCard.findOne({ where: { id: cartCardId, userId }, attributes: ['id'] });
-    if (!card) return res.status(404).json({ message: 'Cartão não encontrado.' });
+    const [status, data] = await sequelize.transaction(async transaction => {
+        const card = await CartCard.findOne({ where: { id: cartCardId, userId }, transaction, lock: transaction.LOCK.UPDATE });
+        if (!card) return [404, { message: 'Cartão não encontrado.' }];
 
-    const invoice = await CardInvoice.create({ cartCardId: card.id, dueDate, reportedTotalCents, closingDate, userId });
-    res.status(201).json(invoice);
+        const firstDay = `${dueDate.slice(0, 7)}-01`;
+        const lastDay = new Date(Date.UTC(Number(dueDate.slice(0, 4)), Number(dueDate.slice(5, 7)), 0))
+            .toISOString().slice(0, 10);
+        const expected = await CardInvoice.findAll({
+            where: { cartCardId: card.id, userId, isProjected: true, dueDate: { [Op.between]: [firstDay, lastDay] } },
+            transaction, lock: transaction.LOCK.UPDATE
+        });
+        const existing = expected.find(item => item.dueDate === dueDate) || (expected.length === 1 ? expected[0] : null);
+        if (existing) {
+            await existing.update({
+                dueDate, closingDate: closingDate || (validClosingDate(existing.closingDate, dueDate) ? existing.closingDate : null),
+                reportedTotalCents, isProjected: false
+            }, { transaction });
+            return [200, existing];
+        }
+        const invoice = await CardInvoice.create({ cartCardId: card.id, dueDate, reportedTotalCents, closingDate, userId }, { transaction });
+        return [201, invoice];
+    });
+    res.status(status).json(data);
 }
 
 async function getInvoice(req, res) {
@@ -99,7 +119,7 @@ function summarize(invoice, entries) {
             summary.unassignedCount++;
         }
     }
-    summary.differenceCents = invoice.reportedTotalCents - summary.recordedTotalCents;
+    summary.differenceCents = invoice.isProjected ? null : invoice.reportedTotalCents - summary.recordedTotalCents;
 
     return summary;
 }
@@ -111,15 +131,18 @@ async function updateInvoice(req, res) {
             return [400, { message: 'Confira o corte, o vencimento e o total da fatura.' }];
         }
 
-        await invoice.update({ dueDate, reportedTotalCents, closingDate }, { transaction });
+        await invoice.update({ dueDate, reportedTotalCents, closingDate, isProjected: false }, { transaction });
         return [200, invoice];
-    });
+    }, false, true);
 }
 
 async function reviewInvoice(req, res) {
     return withInvoiceWrite(req, res, async (invoice, transaction) => {
         const { reviewed } = req.body ?? {};
         if (typeof reviewed !== 'boolean') return [400, { message: 'Informe a situação da conferência.' }];
+        if (reviewed && invoice.isProjected) {
+            return [409, { message: 'Informe o total da fatura do banco antes de concluir a conferência.' }];
+        }
         if (reviewed && !invoice.reviewedAt) {
             const entries = await InvoiceEntry.findAll({ where: { invoiceId: invoice.id }, transaction });
             const { unassignedCount, differenceCents } = summarize(invoice, entries);
@@ -189,62 +212,65 @@ async function validateEntryReferences(invoice, data, transaction) {
     }
 }
 
-async function saveEntry(req, res) {
-    return withInvoiceWrite(req, res, async (invoice, transaction) => {
-        let entry;
-        if (req.params.entryId) {
-            entry = await InvoiceEntry.findOne({ where: { id: req.params.entryId, invoiceId: invoice.id }, transaction });
-            if (!entry) return [404, { message: 'Lançamento não encontrado.' }];
-        }
+function readNewEntry(row) {
+    if (row.purchaseTotalCents == null) {
+        const entry = readEntry(row);
+        return entry && { ...entry, purchaseTotalCents: null };
+    }
+    const { purchaseTotalCents, installmentQuantity } = row;
+    if (row.type !== 'purchase' || row.legacyPurchaseId || row.sourceEntryId || row.amountCents != null ||
+        (row.installmentNumber != null && row.installmentNumber !== 1) ||
+        !isCents(purchaseTotalCents) || !Number.isInteger(installmentQuantity) ||
+        installmentQuantity < 2 || installmentQuantity > maxPlannedInstallments ||
+        purchaseTotalCents < installmentQuantity || !clientEntryIdPattern.test(row.clientEntryId || '')) return null;
 
-        const data = readEntry({ legacyPurchaseId: entry?.legacyPurchaseId, ...req.body });
-        if (!data) return [400, { message: 'Revise o tipo, a descrição, o valor, a data e as parcelas do lançamento.' }];
-        const problem = await validateEntryReferences(invoice, data, transaction);
-        if (problem) return [400, { message: problem }];
-
-        data.seriesId = data.installmentQuantity > 1 ? entry?.seriesId || randomUUID() : null;
-        if (entry) {
-            await entry.update(data, { transaction });
-            return [200, entry];
-        }
-        return [201, await InvoiceEntry.create({ ...data, invoiceId: invoice.id }, { transaction })];
+    const entry = readEntry({
+        ...row, installmentNumber: 1, amountCents: installmentCents(purchaseTotalCents, installmentQuantity, 1)
     });
+    return entry && { ...entry, purchaseTotalCents };
 }
 
-async function saveEntries(req, res) {
-    const { entries } = req.body ?? {};
+async function createEntries(req, res, entries, single = false) {
     if (!Array.isArray(entries) || entries.length < 1 || entries.length > 100) {
         return res.status(400).json({ message: 'Envie de 1 a 100 lançamentos por vez.' });
     }
 
     const ids = entries.flatMap(row => row?.clientEntryId ? [row.clientEntryId] : []);
-    if (ids.some(id => typeof id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id)) ||
-        new Set(ids).size !== ids.length) {
+    if (ids.some(id => typeof id !== 'string' || !clientEntryIdPattern.test(id)) || new Set(ids).size !== ids.length) {
         return res.status(400).json({ message: 'Identificadores de lançamento inválidos.' });
     }
 
-    return withInvoiceWrite(req, res, async (invoice, transaction) => {
+    const schedulesFuture = entries.some(row => row?.purchaseTotalCents != null);
+    return withInvoiceWrite(req, res, async (invoice, transaction, card) => {
+        const parsed = [];
+        for (const [index, row] of entries.entries()) {
+            const data = readNewEntry(row ?? {});
+            if (!data) return [400, { message: `Revise os campos do lançamento ${index + 1}, incluindo o valor e as parcelas.` }];
+            if (!data.cartClientId) return [400, { message: `Selecione um responsável para o lançamento ${index + 1}.` }];
+            parsed.push(data);
+        }
+
         if (ids.length) {
             const existing = await InvoiceEntry.findAll({ where: { id: ids, invoiceId: invoice.id }, transaction });
             if (existing.length) {
                 const byId = new Map(existing.map(entry => [entry.id, entry]));
-                const sameBatch = entries.every(row => {
+                const sameBatch = entries.every((row, index) => {
                     const saved = byId.get(row.clientEntryId);
-                    const fields = readEntry(row);
-                    return saved && fields && Object.entries(fields).every(([key, value]) => saved[key] === value);
+                    return saved && Object.entries(parsed[index]).every(([key, value]) => saved[key] === value);
                 });
-                if (sameBatch) return [201, entries.map(row => byId.get(row.clientEntryId))];
+                if (sameBatch) {
+                    const saved = entries.map(row => byId.get(row.clientEntryId));
+                    return [201, single ? saved[0] : saved];
+                }
                 return [409, { message: 'Alguns lançamentos já foram salvos. Atualize a fatura antes de reenviar.' }];
             }
         }
 
-        const suggested = entries.some(entry => entry?.sourceEntryId) ? await getInstallmentSuggestions(invoice, transaction) : [];
+        const suggested = entries.some(entry => entry.sourceEntryId) ? await getInstallmentSuggestions(invoice, transaction) : [];
         const bySource = new Map(suggested.map(entry => [entry.sourceEntryId, entry]));
         const dataRows = [];
         for (const [index, row] of entries.entries()) {
-            const data = readEntry(row ?? {});
-            if (!data) return [400, { message: `Revise os campos do lançamento ${index + 1}.` }];
-
+            const data = parsed[index];
             if (row.sourceEntryId) {
                 const suggestion = bySource.get(row.sourceEntryId);
                 if (!suggestion || suggestion.type !== data.type || suggestion.installmentNumber !== data.installmentNumber ||
@@ -261,9 +287,45 @@ async function saveEntries(req, res) {
             if (problem) return [400, { message: `Lançamento ${index + 1}. ${problem}` }];
             dataRows.push({ ...data, ...(row.clientEntryId ? { id: row.clientEntryId } : {}), invoiceId: invoice.id });
         }
+
+        const futureEntries = await appendFutureInstallments(invoice, card, dataRows, transaction);
         const created = await InvoiceEntry.bulkCreate(dataRows, { transaction });
-        return [201, created];
+        for (let index = 0; index < futureEntries.length; index += 500) {
+            await InvoiceEntry.bulkCreate(futureEntries.slice(index, index + 500), { transaction });
+        }
+        return [201, single ? created[0] : created];
+    }, false, schedulesFuture);
+}
+
+async function saveEntry(req, res) {
+    if (!req.params.entryId) return createEntries(req, res, [req.body ?? {}], true);
+
+    return withInvoiceWrite(req, res, async (invoice, transaction) => {
+        const entry = await InvoiceEntry.findOne({ where: { id: req.params.entryId, invoiceId: invoice.id }, transaction });
+        if (!entry) return [404, { message: 'Lançamento não encontrado.' }];
+
+        if (req.body?.purchaseTotalCents != null) {
+            return [400, { message: 'Informe o valor desta parcela para editar um lançamento existente.' }];
+        }
+        const data = readEntry({ legacyPurchaseId: entry.legacyPurchaseId, ...req.body });
+        if (!data) return [400, { message: 'Revise o tipo, a descrição, o valor, a data e as parcelas do lançamento.' }];
+        if (!data.cartClientId) return [400, { message: 'Selecione um responsável para o lançamento.' }];
+        if (entry.purchaseTotalCents != null && (entry.installmentNumber !== data.installmentNumber ||
+            entry.installmentQuantity !== data.installmentQuantity || data.type !== 'purchase')) {
+            return [409, { message: 'A numeração de uma parcela programada não pode ser alterada.' }];
+        }
+
+        const problem = await validateEntryReferences(invoice, data, transaction);
+        if (problem) return [400, { message: problem }];
+
+        data.seriesId = data.installmentQuantity > 1 ? entry.seriesId || randomUUID() : null;
+        await entry.update(data, { transaction });
+        return [200, entry];
     });
+}
+
+async function saveEntries(req, res) {
+    return createEntries(req, res, req.body?.entries);
 }
 
 async function deleteEntry(req, res) {

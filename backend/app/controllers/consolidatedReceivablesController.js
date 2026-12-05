@@ -2,7 +2,7 @@ const { Op, QueryTypes, Transaction } = require('sequelize');
 const { CartClient, InvoiceEntry, InvoiceReceipt, sequelize } = require('../models');
 const { buildReceivables } = require('./invoiceReceiptController');
 
-const columns = 'dueDate reviewedAt cardName cartCardId userId invoiceId amountCents cartClientId canceledAt'.split(' ');
+const columns = 'isProjected dueDate reviewedAt cardName cartCardId userId invoiceId amountCents cartClientId canceledAt'.split(' ');
 const queryInterface = sequelize.getQueryInterface();
 const column = Object.fromEntries(columns.map(name => [name, queryInterface.quoteIdentifier(name)]));
 
@@ -24,7 +24,7 @@ async function getConsolidatedReceivables(req, res) {
         // Saldos são apurados por fatura. Um crédito em um cartão não quita outro cartão.
         const invoices = await sequelize.query(`
             WITH period AS (
-                SELECT i.id, i.${column.dueDate}, i.${column.reviewedAt}, c.name AS ${column.cardName}
+                SELECT i.id, i.${column.isProjected}, i.${column.dueDate}, i.${column.reviewedAt}, c.name AS ${column.cardName}
                 FROM card_invoices i JOIN cart_cards c ON c.id = i.${column.cartCardId} AND c.${column.userId} = i.${column.userId}
                 WHERE i.${column.userId} = :userId AND i.${column.dueDate} <= :lastDate
                     ${includeOverdue ? '' : `AND i.${column.dueDate} >= :firstDate`}
@@ -68,7 +68,7 @@ async function getConsolidatedReceivables(req, res) {
             totals.totalCents += person.totalCents;
             totals.receivedCents += person.receivedCents;
             totals.balanceCents += person.balanceCents;
-            return { ...invoice, ...person };
+            return { ...invoice, ...person, isProjected: Boolean(invoice.isProjected) };
         });
 
         return { person: client, invoices: groups, totals };

@@ -86,7 +86,7 @@ export default function Invoices() {
                 cartCardId: form.cartCardId, closingDate: form.closingDate || null,
                 dueDate: form.dueDate, reportedTotalCents
             });
-            setInvoices(items => [data, ...items].sort((a, b) => b.dueDate.localeCompare(a.dueDate)));
+            setInvoices(items => [data, ...items.filter(item => item.id !== data.id)].sort((a, b) => b.dueDate.localeCompare(a.dueDate)));
             setForm(null);
             navigate(`/invoices/${data.id}`);
         } catch (err) {
@@ -155,8 +155,8 @@ export default function Invoices() {
                             <NavLink to={`/invoices/${item.id}`} key={item.id}>
                                 <FiCreditCard />
                                 <span><strong>{cards.find(current => current.id === item.cartCardId)?.name || 'Cartão'}</strong>
-                                    <small>{formatDate(item.dueDate)} {item.reviewedAt ? '· Conferida' : ''}</small></span>
-                                <strong>{formatAmount(item.reportedTotalCents)}</strong>
+                                    <small>{formatDate(item.dueDate)} {item.reviewedAt ? '· Conferida' : item.isProjected ? '· Prevista' : ''}</small></span>
+                                <strong>{item.isProjected ? 'A informar' : formatAmount(item.reportedTotalCents)}</strong>
                             </NavLink>
                         ))}
                     </aside>

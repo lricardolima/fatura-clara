@@ -6,6 +6,8 @@ const receipts = require('../controllers/invoiceReceiptController');
 const { getOverview } = require('../controllers/invoiceOverviewController');
 const { getConsolidatedReceivables } = require('../controllers/consolidatedReceivablesController');
 
+const { InstallmentPlanConflict } = require('../services/installmentPlanning');
+
 const router = express.Router();
 router.use(authenticateToken);
 
@@ -21,6 +23,7 @@ function handle(action) {
         try {
             await action(req, res);
         } catch (error) {
+            if (error instanceof InstallmentPlanConflict) return res.status(409).json({ message: error.message });
             if (error instanceof UniqueConstraintError) {
                 return res.status(409).json({ message: 'Já existe um registro com estes dados.' });
             }

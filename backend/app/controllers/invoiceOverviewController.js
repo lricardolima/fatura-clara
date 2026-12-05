@@ -1,7 +1,7 @@
 const { QueryTypes } = require('sequelize');
 const { sequelize } = require('../models');
 
-const columns = 'dueDate reviewedAt reportedTotalCents cartCardId cardName userId invoiceId cartClientId amountCents canceledAt receivedCents outstandingCents'.split(' ');
+const columns = 'isProjected dueDate reviewedAt reportedTotalCents cartCardId cardName userId invoiceId cartClientId amountCents canceledAt receivedCents outstandingCents'.split(' ');
 const queryInterface = sequelize.getQueryInterface();
 const column = Object.fromEntries(columns.map(name => [name, queryInterface.quoteIdentifier(name)]));
 
@@ -15,7 +15,7 @@ async function getOverview(req, res) {
     const lastDay = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
     const rows = await sequelize.query(`
         WITH invoices AS (
-            SELECT i.id, i.${column.dueDate}, i.${column.reviewedAt}, i.${column.reportedTotalCents}, c.name AS ${column.cardName}
+            SELECT i.id, i.${column.isProjected}, i.${column.dueDate}, i.${column.reviewedAt}, i.${column.reportedTotalCents}, c.name AS ${column.cardName}
             FROM card_invoices i JOIN cart_cards c ON c.id = i.${column.cartCardId}
             WHERE i.${column.userId} = :userId AND i.${column.dueDate} BETWEEN :firstDate AND :lastDate
         ),
@@ -49,7 +49,7 @@ async function getOverview(req, res) {
     const totals = { reportedTotalCents: 0, receivedCents: 0, outstandingCents: 0 };
     const invoices = rows.map(row => {
         const invoice = {
-            ...row, receivedCents: Number(row.receivedCents), outstandingCents: Number(row.outstandingCents)
+            ...row, isProjected: Boolean(row.isProjected), receivedCents: Number(row.receivedCents), outstandingCents: Number(row.outstandingCents)
         };
         totals.reportedTotalCents += invoice.reportedTotalCents;
         totals.receivedCents += invoice.receivedCents;

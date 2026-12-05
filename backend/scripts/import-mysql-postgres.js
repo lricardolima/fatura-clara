@@ -29,7 +29,11 @@ function sourceOptions(value) {
 async function copyTable(source, model, transaction) {
     const table = model.getTableName();
     const primaryKey = model.primaryKeyAttribute;
-    const columns = Object.keys(model.getAttributes()).map(column => mysql.escapeId(column)).join(', ');
+    const optional = new Set(['isProjected', 'purchaseTotalCents']);
+    const [sourceColumns] = await source.query(`SHOW COLUMNS FROM ${mysql.escapeId(table)}`);
+    const available = new Set(sourceColumns.map(column => column.Field));
+    const columns = Object.keys(model.getAttributes()).filter(column => !optional.has(column) || available.has(column))
+        .map(column => mysql.escapeId(column)).join(', ');
     const quotedTable = mysql.escapeId(table);
     const key = mysql.escapeId(primaryKey);
     const [[{ count }]] = await source.query(`SELECT COUNT(*) AS count FROM ${quotedTable}`);

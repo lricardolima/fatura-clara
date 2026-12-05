@@ -67,8 +67,8 @@ export default function Home() {
                             <Link className="fc-dash-row" to={`/invoices/${item.id}`} key={item.id}>
                                 <span className="fc-dash-icon"><FiCreditCard aria-hidden="true" /></span>
                                 <span><strong>{item.cardName}</strong><small>Vencimento {formatDate(item.dueDate)}</small></span>
-                                <span className={`fc-dash-status${item.reviewedAt ? ' fc-reviewed' : ''}`}>{item.reviewedAt ? 'Conferida' : 'Em conferência'}</span>
-                                <strong>{formatAmount(item.reportedTotalCents)}</strong>
+                                <span className={`fc-dash-status${item.reviewedAt ? ' fc-reviewed' : ''}`}>{item.reviewedAt ? 'Conferida' : item.isProjected ? 'Prevista' : 'Em conferência'}</span>
+                                <strong>{item.isProjected ? 'A informar' : formatAmount(item.reportedTotalCents)}</strong>
                             </Link>
                         )) : <p className="fc-dash-empty">Nenhuma fatura com vencimento neste mês.</p>}
                     </section>

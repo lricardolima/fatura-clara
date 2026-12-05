@@ -65,4 +65,12 @@ const migration = {
     }
 };
 
-module.exports = [migration];
+module.exports = [migration, {
+    version: '002-installment-planning',
+    async up(sequelize, transaction) {
+        await sequelize.query(`
+            ALTER TABLE card_invoices ADD COLUMN "isProjected" BOOLEAN NOT NULL DEFAULT FALSE;
+            ALTER TABLE invoice_entries ADD COLUMN "purchaseTotalCents" INTEGER;
+        `, { transaction });
+    }
+}];

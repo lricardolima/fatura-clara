@@ -4,7 +4,7 @@ import PropTypes from 'prop-types';
 import { FiCheckCircle, FiEdit2, FiPlus, FiRepeat, FiTrash2 } from 'react-icons/fi';
 import api from '../../services/api';
 import EntryFields from './EntryFields';
-import { entryTypes, makeDraft } from './entryDraft';
+import { entryTypes, makeDraft, plansInstallments } from './entryDraft';
 import InvoiceReceivables from './InvoiceReceivables';
 import { errorMessage, formatAmount, formatDate } from './format';
 import MoneyInput from './MoneyInput';
@@ -14,11 +14,19 @@ const maxBatchSize = 100;
 function draftData(draft) {
     const cents = draft.amount;
     if (cents === null || cents <= 0) throw new Error('Informe o valor de cada lançamento, por exemplo 89,90.');
+    if (!draft.cartClientId) throw new Error('Selecione um responsável para cada lançamento.');
+    const purchase = draft.type === 'purchase';
+    const planned = plansInstallments(draft);
+    const quantity = Number(draft.installmentQuantity);
+    if (planned && cents < quantity) throw new Error('O valor total deve ter pelo menos um centavo por parcela.');
+
     return {
-        clientEntryId: draft.key, type: draft.type, description: draft.description, amountCents: draft.type === 'refund' ? -cents : cents,
-        transactionDate: draft.transactionDate || null, cartClientId: draft.cartClientId || null,
-        installmentNumber: draft.type === 'purchase' && draft.installmentNumber ? Number(draft.installmentNumber) : null,
-        installmentQuantity: draft.type === 'purchase' && draft.installmentQuantity ? Number(draft.installmentQuantity) : null,
+        clientEntryId: draft.key, type: draft.type, description: draft.description,
+        amountCents: planned ? undefined : draft.type === 'refund' ? -cents : cents,
+        purchaseTotalCents: planned ? cents : undefined,
+        transactionDate: draft.transactionDate || null, cartClientId: draft.cartClientId,
+        installmentNumber: purchase && draft.parcelMode === 'manual' && draft.installmentNumber ? Number(draft.installmentNumber) : null,
+        installmentQuantity: purchase && (planned || (draft.parcelMode === 'manual' && quantity)) ? quantity : null,
         legacyPurchaseId: draft.legacyPurchaseId, sourceEntryId: draft.sourceEntryId
     };
 }
@@ -27,10 +35,10 @@ function InvoiceSummary({ invoice }) {
     const { differenceCents, recordedTotalCents, unassignedTotalCents, unassignedCount } = invoice.summary;
     return (
         <dl className="invoice-summary" aria-label="Totais da fatura">
-            <div><dt>Total informado</dt><dd>{formatAmount(invoice.reportedTotalCents)}</dd></div>
+            <div><dt>Total informado</dt><dd>{invoice.isProjected ? 'A informar' : formatAmount(invoice.reportedTotalCents)}</dd></div>
             <div><dt>Total lançado</dt><dd>{formatAmount(recordedTotalCents)}</dd></div>
             <div className={differenceCents ? 'invoice-pending' : 'invoice-balanced'}>
-                <dt>Diferença</dt><dd>{formatAmount(differenceCents)}</dd>
+                <dt>Diferença</dt><dd>{invoice.isProjected ? '—' : formatAmount(differenceCents)}</dd>
             </div>
             <div className={unassignedCount ? 'invoice-pending' : ''}>
                 <dt>Sem responsável</dt>
@@ -97,7 +105,7 @@ export default function InvoiceWorkspace({ id, cards, clients, onRefresh }) {
     const card = cards.find(item => item.id === invoice.cartCardId);
     const clientNames = new Map(clients.map(client => [client.id, client.name]));
     const closed = Boolean(invoice.reviewedAt);
-    const balanced = !invoice.summary.differenceCents && !invoice.summary.unassignedCount;
+    const balanced = !invoice.isProjected && !invoice.summary.differenceCents && !invoice.summary.unassignedCount;
     const pendingSuggestions = suggestions.filter(row => !drafts.some(draft => draft.sourceEntryId === row.sourceEntryId));
 
     function addDraft(entry) {
@@ -125,7 +133,7 @@ export default function InvoiceWorkspace({ id, cards, clients, onRefresh }) {
             await api.post(`${path}/entries/batch`, { entries: drafts.map(draftData) });
             setDrafts([]);
             setHistory(null);
-        }, 'Lançamentos salvos.');
+        }, drafts.some(plansInstallments) ? 'Lançamentos e parcelas futuras salvos.' : 'Lançamentos salvos.');
     }
 
     function saveEdit(event) {
@@ -155,21 +163,22 @@ export default function InvoiceWorkspace({ id, cards, clients, onRefresh }) {
                         <h2>Vencimento em {formatDate(invoice.dueDate)}</h2>
                         <p className="invoice-muted">Corte em {invoice.closingDate ? formatDate(invoice.closingDate) : 'data não informada'}</p>
                     </div>
-                    <span className={`invoice-tag ${closed ? 'invoice-balanced' : ''}`}>{closed ? 'Conferida' : 'Em conferência'}</span>
+                    <span className={`invoice-tag ${closed ? 'invoice-balanced' : ''}`}>{closed ? 'Conferida' : invoice.isProjected ? 'Prevista' : 'Em conferência'}</span>
                 </div>
                 <InvoiceSummary invoice={invoice} />
                 <div className="invoice-actions">
                     {!closed && <button type="button" disabled={busy} onClick={() => setHeader({
                         dueDate: invoice.dueDate, closingDate: invoice.closingDate || '',
-                        total: invoice.reportedTotalCents
-                    })}><FiEdit2 /> Editar fatura</button>}
+                        total: invoice.isProjected ? null : invoice.reportedTotalCents
+                    })}><FiEdit2 /> {invoice.isProjected ? 'Informar total da fatura' : 'Editar fatura'}</button>}
                     <button type="button" className="invoice-primary" disabled={busy || (!closed && (!balanced || drafts.length > 0 || editing || header))}
                         onClick={() => save(() => api.put(`${path}/review`, { reviewed: !closed }), closed ? 'Fatura reaberta.' : 'Fatura conferida.')}>
                         <FiCheckCircle /> {closed ? 'Reabrir fatura' : 'Concluir conferência'}
                     </button>
                     {card && <Link to={`/cart-card/edit/${card.id}`}>Configurar cartão</Link>}
                 </div>
-                {!closed && !balanced && <p className="invoice-muted">Para concluir, zere a diferença e atribua todos os lançamentos.</p>}
+                {invoice.isProjected && <p className="invoice-muted">As parcelas já estão lançadas. Informe o total do banco quando receber a fatura.</p>}
+                {!invoice.isProjected && !closed && !balanced && <p className="invoice-muted">Para concluir, zere a diferença e atribua todos os lançamentos.</p>}
                 {header && (
                     <form className="invoice-form invoice-inline-form" onSubmit={saveHeader}>
                         <label>Corte<input type="date" value={header.closingDate}
@@ -214,8 +223,9 @@ export default function InvoiceWorkspace({ id, cards, clients, onRefresh }) {
                 <section className="invoice-panel">
                     <div className="invoice-section-heading">
                         <div><h2>Lançar compras</h2><p className="invoice-muted">Salve várias linhas de uma vez.</p></div>
-                        <button type="button" disabled={busy || drafts.length >= maxBatchSize} onClick={() => addDraft()}><FiPlus /> Nova linha</button>
+                        <button type="button" disabled={busy || !clients.length || drafts.length >= maxBatchSize} onClick={() => addDraft()}><FiPlus /> Nova linha</button>
                     </div>
+                    {clients.length === 0 && <p className="invoice-muted"><Link to="/cart-client/add">Cadastre um responsável</Link> para lançar compras.</p>}
                     {drafts.length > 0 && (
                         <form className="invoice-form" onSubmit={saveDrafts}>
                             {drafts.map((draft, index) => (

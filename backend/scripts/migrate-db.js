@@ -5,7 +5,8 @@ const mysqlMigrations = [
     require('../migrations/001-card-invoices'),
     require('../migrations/002-card-billing-cycles'),
     require('../migrations/003-invoice-receipts'),
-    require('../migrations/004-pdf-settings')
+    require('../migrations/004-pdf-settings'),
+    require('../migrations/005-installment-planning')
 ];
 
 async function migrateMySql(initialize) {

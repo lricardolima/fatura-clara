@@ -9,6 +9,7 @@ CardInvoice.init({
     cartCardId: { type: DataTypes.STRING, allowNull: false },
     closingDate: DataTypes.DATEONLY,
     reviewedAt: DataTypes.DATE,
+    isProjected: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
     dueDate: { type: DataTypes.DATEONLY, allowNull: false },
     reportedTotalCents: { type: DataTypes.INTEGER, allowNull: false }
 }, {
